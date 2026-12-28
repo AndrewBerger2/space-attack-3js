@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SPACE ATTACK — 3JS</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- WebGL2 Fullscreen Canvas -->
+  <canvas id="game-canvas" aria-label="Space Attack 3JS Viewport"></canvas>
+
+  <!-- Subtle atmospheric feedback layers -->
+  <div id="speedlines-overlay" class="speedlines-overlay hidden" aria-hidden="true"></div>
+  <div id="ads-vignette" class="ads-vignette" aria-hidden="true"></div>
+  <div id="ads-optic-frame" class="ads-optic-frame hidden" aria-hidden="true"></div>
+  <div id="sniper-scope-overlay" class="sniper-scope-overlay hidden" aria-hidden="true"></div>
+  <div id="damage-vignette" class="damage-vignette" aria-hidden="true"></div>
+  <div id="hyperspace-flash" class="hyperspace-flash" aria-hidden="true"></div>
+
+  <!-- Floating hit damage numbers (zero-GC recycled DOM pool) -->
+  <div id="damage-numbers-root" class="damage-numbers-root hidden" aria-hidden="true"></div>
+
+  <!-- Through-wall Explosive Ping Markers (`P` key + armed/danger Limpets) -->
+  <div id="ping-markers-root" class="ping-markers-root hidden" aria-hidden="true"></div>
+
+  <!-- Minimal In-Game HUD (rendered & updated by ui-kestrel.js) -->
+  <div id="hud-root" class="hud-root hidden"></div>
+
+  <!-- GTA-Style 9-Slice Radial Weapon Wheel (`B` / `Alt` / `MMB` / Scroll peek) -->
+  <div id="weapon-wheel-root" class="weapon-wheel-root hidden" aria-hidden="true"></div>
+
+  <!-- KESTREL-9 Tactical Slate Modal (Tab toggles & unlocks cursor) -->
+  <div id="slate-root" class="slate-root hidden" role="dialog" aria-label="KESTREL-9 Tactical Slate"></div>
+
+  <!-- Title Launch Screen -->
+  <section id="title-screen" class="screen-overlay">
+    <div class="title-card glass-panel">
+      <div class="title-kicker">VANGUARD ORBITAL DEFENSE // WEBGL2</div>
+      <h1 class="title-logo">SPACE <span>ATTACK</span></h1>
+      <p class="title-subtitle">
+        Defend the Vanguard Core. Grapple through zero-G wreckage. Board the Syndicate Dreadnought with M-4 Limpets while Hyperdrive charges to 100%.
+      </p>
+
+      <div class="preset-row" role="group" aria-label="Graphics Preset">
+        <span class="preset-label">GRAPHICS</span>
+        <button class="preset-btn" data-preset="LOW" type="button">LOW</button>
+        <button class="preset-btn active" data-preset="BALANCED" type="button">BALANCED</button>
+        <button class="preset-btn" data-preset="HIGH" type="button">HIGH</button>
+      </div>
+
+      <button id="btn-play" class="cta-btn" type="button">
+        <span>LAUNCH SORTIE</span>
+        <kbd>CLICK</kbd>
+      </button>
+
+      <div class="controls-grid">
+        <div><kbd>WASD</kbd> Move / Thrust</div>
+        <div><kbd>SPACE</kbd> Jump · Jetpack</div>
+        <div><kbd>SHIFT</kbd> Sprint / Boost</div>
+        <div><kbd>C</kbd> / <kbd>CTRL</kbd> Crouch · Slide</div>
+        <div><kbd>LMB</kbd> Fire (Mid-Grapple!)</div>
+        <div><kbd>RMB</kbd> Hold Scope / ADS</div>
+        <div><kbd>F</kbd> Hold Grapple (Release Sling)</div>
+        <div><kbd>G</kbd> Throw M-4 Limpet</div>
+        <div><kbd>P</kbd> Ping Explosives (6s)</div>
+        <div><kbd>B</kbd> / <kbd>ALT</kbd> / <kbd>MMB</kbd> / <kbd>Scroll</kbd> Weapon Wheel</div>
+        <div><kbd>Q</kbd> Tactical Gadget</div>
+        <div><kbd>E</kbd> Board / Exit Viper-Mk4</div>
+        <div><kbd>1</kbd>–<kbd>9</kbd> Switch Weapons</div>
+        <div><kbd>V</kbd> Toggle 3P / 1P View</div>
+        <div><kbd>H</kbd> Swap Shoulder</div>
+        <div><kbd>Z</kbd> EVA Assist / Drift</div>
+        <div><kbd>R</kbd> Reload</div>
+        <div><kbd>TAB</kbd> KESTREL-9 Slate</div>
+        <div><kbd>ESC</kbd> Pause</div>
+      </div>
+
+      <div class="title-footer">
+        Zero-CDN Local Three.js Engine · Procedural Web Audio · AMD Radeon 880M Tuned
+      </div>
+    </div>
+  </section>
+
+  <!-- Pause Overlay -->
+  <section id="pause-screen" class="screen-overlay hidden">
+    <div class="modal-card glass-panel">
+      <div class="modal-kicker">SYSTEM HOLD</div>
+      <h2>PAUSED</h2>
+      <p class="modal-sub">Click Resume to re-lock controls or open KESTREL-9 to inspect orders, power triangle, and detonators.</p>
+      <div class="modal-actions">
+        <button id="btn-resume" class="cta-btn" type="button">RESUME</button>
+        <button id="btn-pause-slate" class="ghost-btn" type="button">OPEN KESTREL-9</button>
+        <button id="btn-pause-restart" class="ghost-btn danger" type="button">RESTART</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Victory Overlay (Neutral Space Hyperspace Jump!) -->
+  <section id="victory-screen" class="screen-overlay hidden">
+    <div class="modal-card glass-panel victory-accent">
+      <div class="modal-kicker">HYPERDRIVE 100% // JUMP COMPLETE</div>
+      <h2>NEUTRAL SPACE REACHED</h2>
+      <p class="modal-sub">The Vanguard Mothership cleared the Syndicate ambush zone in one piece.</p>
+      <div id="victory-stats" class="end-stats"></div>
+      <div class="modal-actions">
+        <button id="btn-victory-replay" class="cta-btn" type="button">PLAY AGAIN</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Defeat Overlay -->
+  <section id="defeat-screen" class="screen-overlay hidden">
+    <div class="modal-card glass-panel defeat-accent">
+      <div class="modal-kicker">REACTOR BREACH // SIGNAL LOST</div>
+      <h2>CORE DESTROYED</h2>
+      <p class="modal-sub">Syndicate forces overwhelmed the Vanguard Core before the Hyperdrive could spool.</p>
+      <div id="defeat-stats" class="end-stats"></div>
+      <div class="modal-actions">
+        <button id="btn-defeat-replay" class="cta-btn" type="button">PLAY AGAIN</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Click-to-Relock Banner (shown when PLAYING with pointer unlocked & slate closed) -->
+  <button id="relock-banner" class="relock-banner hidden" type="button">
+    CLICK TO LOCK AIM · <kbd>TAB</kbd> KESTREL-9 · <kbd>ESC</kbd> PAUSE
+  </button>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
